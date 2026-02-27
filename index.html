@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CNN PARAMETER EXPLORER // 8-BIT EDITION</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323:wght@400&display=swap');
+
+        :root {
+            --bg: #0a0a0a;
+            --panel: #111827;
+            --border: #2d3748;
+            --green: #39ff14;
+            --cyan: #00f5ff;
+            --yellow: #ffe600;
+            --red: #ff3860;
+            --purple: #bf00ff;
+            --orange: #ff6b00;
+            --white: #e2e8f0;
+            --pixel: 4px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--white);
+            font-family: 'Press Start 2P', monospace;
+            font-size: 10px;
+            line-height: 1.8;
+            min-height: 100vh;
+            overflow-x: hidden;
+            cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Crect x='0' y='0' width='8' height='8' fill='%2339ff14'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%2339ff14'/%3E%3C/svg%3E") 4 4, crosshair;
+        }
+
+        /* Scanline overlay */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: repeating-linear-gradient(0deg,
+                    transparent,
+                    transparent 2px,
+                    rgba(0, 0, 0, 0.15) 2px,
+                    rgba(0, 0, 0, 0.15) 4px);
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        /* CRT flicker */
+        body::after {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(ellipse at center, transparent 60%, rgba(0, 0, 0, 0.4) 100%);
+            pointer-events: none;
+            z-index: 9998;
+            animation: flicker 8s infinite;
+        }
+
+        @keyframes flicker {
+
+            0%,
+            97%,
+            100% {
+                opacity: 1;
+            }
+
+            98% {
+                opacity: 0.92;
+            }
+
+            99% {
+                opacity: 1;
+            }
+
+            99.5% {
+                opacity: 0.88;
+            }
+        }
+
+        /* HEADER */
+        header {
+            text-align: center;
+            padding: 32px 16px 16px;
+            border-bottom: var(--pixel) solid var(--green);
+            position: relative;
+        }
+
+        .title-glow {
+            color: var(--green);
+            font-size: clamp(12px, 2vw, 20px);
+            text-shadow: 0 0 10px var(--green), 0 0 20px var(--green), 0 0 40px var(--green);
+            letter-spacing: 2px;
+            animation: pulse-glow 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse-glow {
+
+            0%,
+            100% {
+                text-shadow: 0 0 10px var(--green), 0 0 20px var(--green);
+            }
+
+            50% {
+                text-shadow: 0 0 20px var(--green), 0 0 40px var(--green), 0 0 80px var(--green);
+            }
+        }
+
+        .subtitle {
+            color: var(--cyan);
+            font-size: 8px;
+            margin-top: 10px;
+            letter-spacing: 3px;
+        }
+
+        .blinking-cursor {
+            display: inline-block;
+            width: 10px;
+            height: 14px;
+            background: var(--green);
+            animation: blink 1s step-end infinite;
+            vertical-align: middle;
+            margin-left: 4px;
+        }
+
+        @keyframes blink {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0;
+            }
+        }
+
+        /* MAIN LAYOUT */
+        .app-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px 16px;
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            gap: 20px;
+        }
+
+        /* PIXEL PANEL */
+        .pixel-panel {
+            background: var(--panel);
+            border: var(--pixel) solid var(--border);
+            image-rendering: pixelated;
+            position: relative;
+        }
+
+        .pixel-panel::before {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            pointer-events: none;
+        }
+
+        .panel-header {
+            background: var(--border);
+            padding: 10px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-bottom: var(--pixel) solid var(--border);
+        }
+
+        .panel-dot {
+            width: 8px;
+            height: 8px;
+        }
+
+        .panel-dot.red {
+            background: var(--red);
+        }
+
+        .panel-dot.yellow {
+            background: var(--yellow);
+        }
+
+        .panel-dot.green {
+            background: var(--green);
+        }
+
+        .panel-title {
+            font-size: 8px;
+            color: var(--cyan);
+            letter-spacing: 1px;
+            flex: 1;
+            text-align: center;
+        }
+
+        /* CONTROLS */
+        .controls-body {
+            padding: 16px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .control-label {
+            font-size: 7px;
+            letter-spacing: 1px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .control-label .param-name {
+            color: var(--yellow);
+        }
+
+        .control-label .param-value {
+            background: var(--bg);
+            color: var(--green);
+            padding: 2px 8px;
+            border: 2px solid var(--green);
+            font-family: 'VT323', monospace;
+            font-size: 16px;
+            min-width: 48px;
+            text-align: center;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 8px;
+            background: var(--bg);
+            border: 2px solid var(--border);
+            outline: none;
+            cursor: pointer;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: var(--green);
+            border: none;
+            image-rendering: pixelated;
+            cursor: pointer;
+            box-shadow: 0 0 8px var(--green);
+        }
+
+        input[type=range]::-webkit-slider-thumb:hover {
+            background: var(--cyan);
+            box-shadow: 0 0 16px var(--cyan);
+        }
+
+        .control-desc {
+            font-family: 'VT323', monospace;
+            font-size: 13px;
+            color: #718096;
+            line-height: 1.4;
+        }
+
+        /* Activation selector */
+        .activation-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px;
+        }
+
+        .act-btn {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 7px;
+            padding: 8px 4px;
+            background: var(--bg);
+            border: 2px solid var(--border);
+            color: #718096;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.1s;
+            letter-spacing: 0;
+        }
+
+        .act-btn:hover {
+            border-color: var(--cyan);
+            color: var(--cyan);
+        }
+
+        .act-btn.active {
+            background: var(--purple);
+            border-color: var(--purple);
+            color: var(--white);
+            box-shadow: 0 0 10px var(--purple);
+        }
+
+        /* STAT READOUT */
+        .stat-box {
+            background: var(--bg);
+            border: 2px solid var(--border);
+            padding: 10px;
+            margin-top: 4px;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            font-family: 'VT323', monospace;
+            font-size: 14px;
+            border-bottom: 1px solid #1a202c;
+            padding: 3px 0;
+            color: #a0aec0;
+        }
+
+        .stat-row:last-child {
+            border-bottom: none;
+        }
+
+        .stat-row span:last-child {
+            color: var(--cyan);
+        }
+
+        .stat-row.highlight span:last-child {
+            color: var(--yellow);
+        }
+
+        .stat-row.warning span:last-child {
+            color: var(--red);
+        }
+
+        /* VISUALIZER CANVAS AREA */
+        .viz-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .canvas-wrapper {
+            padding: 16px;
+        }
+
+        canvas {
+            image-rendering: pixelated;
+            display: block;
+            width: 100%;
+        }
+
+        /* ACTIVATION GRAPH */
+        .act-canvas-wrapper {
+            padding: 16px;
+            display: flex;
+            gap: 16px;
+        }
+
+        .act-graph {
+            flex: 1;
+        }
+
+        /* LEGEND */
+        .legend {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            padding: 12px;
+            background: var(--bg);
+            border-top: 2px solid var(--border);
+            font-family: 'VT323', monospace;
+            font-size: 13px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: #a0aec0;
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            flex-shrink: 0;
+        }
+
+        /* PIXEL BUTTON */
+        .pixel-btn {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 8px;
+            padding: 10px 16px;
+            background: var(--green);
+            color: var(--bg);
+            border: none;
+            cursor: pointer;
+            image-rendering: pixelated;
+            letter-spacing: 1px;
+            transition: all 0.1s;
+            box-shadow: 4px 4px 0 #1a5c0a;
+            width: 100%;
+            margin-top: 8px;
+        }
+
+        .pixel-btn:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: 6px 6px 0 #1a5c0a;
+        }
+
+        .pixel-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0 #1a5c0a;
+        }
+
+        /* FOOTER */
+        footer {
+            text-align: center;
+            padding: 20px;
+            border-top: var(--pixel) solid var(--border);
+            font-family: 'VT323', monospace;
+            font-size: 14px;
+            color: #4a5568;
+            margin-top: 20px;
+        }
+
+        /* RESPONSIVE */
+        @media (max-width: 768px) {
+            .app-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .tab-bar {
+            display: flex;
+            border-bottom: var(--pixel) solid var(--border);
+        }
+
+        .tab {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 7px;
+            padding: 10px 12px;
+            background: var(--bg);
+            border: none;
+            color: #4a5568;
+            cursor: pointer;
+            border-right: 2px solid var(--border);
+            letter-spacing: 0;
+            transition: all 0.1s;
+        }
+
+        .tab.active {
+            background: var(--panel);
+            color: var(--cyan);
+            border-bottom: 2px solid var(--cyan);
+        }
+
+        .tab:hover:not(.active) {
+            color: var(--white);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .info-box {
+            margin: 12px;
+            padding: 10px;
+            background: rgba(57, 255, 20, 0.05);
+            border-left: 4px solid var(--green);
+            font-family: 'VT323', monospace;
+            font-size: 14px;
+            color: #a0aec0;
+            line-height: 1.5;
+        }
+
+        .info-box strong {
+            color: var(--green);
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .code-block {
+            margin: 12px;
+            padding: 12px;
+            background: #050505;
+            border: 2px solid var(--border);
+            font-family: 'VT323', monospace;
+            font-size: 14px;
+            color: #a0aec0;
+            line-height: 1.6;
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        .code-block .kw {
+            color: var(--purple);
+        }
+
+        .code-block .fn {
+            color: var(--cyan);
+        }
+
+        .code-block .num {
+            color: var(--yellow);
+        }
+
+        .code-block .cm {
+            color: #4a5568;
+        }
+
+        .code-block .str {
+            color: var(--orange);
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div class="title-glow">▶ CNN PARAMETER EXPLORER ◀<span class="blinking-cursor"></span></div>
+        <div class="subtitle">// KEY PARAMETERS OF A CONVOLUTION LAYER //</div>
+    </header>
+
+    <div class="app-container">
+
+        <!-- CONTROLS PANEL -->
+        <div>
+            <div class="pixel-panel">
+                <div class="panel-header">
+                    <div class="panel-dot red"></div>
+                    <div class="panel-dot yellow"></div>
+                    <div class="panel-dot green"></div>
+                    <div class="panel-title">PARAMETERS.CFG</div>
+                </div>
+                <div class="controls-body">
+
+                    <!-- Filter Size -->
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span class="param-name">FILTER SIZE</span>
+                            <span class="param-value" id="fs-display">3x3</span>
+                        </div>
+                        <input type="range" id="filter-size" min="1" max="3" value="1" step="1">
+                        <div class="control-desc">Spatial extent of the kernel. Larger = wider receptive field.</div>
+                    </div>
+
+                    <!-- Input Channels -->
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span class="param-name">IN CHANNELS</span>
+                            <span class="param-value" id="ic-display">3</span>
+                        </div>
+                        <input type="range" id="in-channels" min="1" max="4" value="1" step="1">
+                        <div class="control-desc">Depth of input (e.g. RGB=3). Filter must match this depth.</div>
+                    </div>
+
+                    <!-- Output Channels -->
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span class="param-name">OUT CHANNELS</span>
+                            <span class="param-value" id="oc-display">16</span>
+                        </div>
+                        <input type="range" id="out-channels" min="1" max="5" value="2" step="1">
+                        <div class="control-desc">Number of filters learned. Each produces 1 feature map.</div>
+                    </div>
+
+                    <!-- Stride -->
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span class="param-name">STRIDE</span>
+                            <span class="param-value" id="st-display">1</span>
+                        </div>
+                        <input type="range" id="stride" min="1" max="3" value="1" step="1">
+                        <div class="control-desc">Step size of the sliding filter. Higher = smaller output.</div>
+                    </div>
+
+                    <!-- Activation -->
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span class="param-name">ACTIVATION</span>
+                        </div>
+                        <div class="activation-buttons">
+                            <button class="act-btn active" data-act="relu">ReLU</button>
+                            <button class="act-btn" data-act="sigmoid">SIGMOID</button>
+                            <button class="act-btn" data-act="tanh">TANH</button>
+                            <button class="act-btn" data-act="leaky">L-RELU</button>
+                        </div>
+                        <div class="control-desc">Non-linearity applied after convolution.</div>
+                    </div>
+
+                    <!-- Stats -->
+                    <div class="stat-box">
+                        <div class="stat-row"><span>OUTPUT SIZE</span><span id="stat-out">30x30</span></div>
+                        <div class="stat-row highlight"><span>PARAMS / FILTER</span><span id="stat-params">27</span>
+                        </div>
+                        <div class="stat-row highlight"><span>TOTAL PARAMS</span><span id="stat-total">432</span></div>
+                        <div class="stat-row"><span>FLOPs (est)</span><span id="stat-flops">–</span></div>
+                    </div>
+
+                    <button class="pixel-btn" id="animate-btn">▶ ANIMATE FILTER</button>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- VISUALIZER PANEL -->
+        <div class="viz-panel">
+            <div class="pixel-panel" style="flex:1">
+                <div class="tab-bar">
+                    <button class="tab active" data-tab="conv">CONVOLUTION</button>
+                    <button class="tab" data-tab="channels">CHANNELS</button>
+                    <button class="tab" data-tab="activation">ACTIVATION FN</button>
+                    <button class="tab" data-tab="code">PYTORCH CODE</button>
+                </div>
+
+                <!-- TAB: CONVOLUTION -->
+                <div class="tab-content active" id="tab-conv">
+                    <div class="info-box">
+                        <strong>► FILTER SIZE + STRIDE VISUALIZER</strong>
+                        Watch the filter (green box) slide across the input. Stride controls how far it jumps each step.
+                        The output grid (right) fills in as the filter moves.
+                    </div>
+                    <div class="canvas-wrapper">
+                        <canvas id="conv-canvas" width="680" height="280"></canvas>
+                    </div>
+                    <div class="legend">
+                        <div class="legend-item">
+                            <div class="legend-color" style="background:#39ff14"></div>Active filter position
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background:#00f5ff"></div>Computed output cell
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background:#bf00ff"></div>Skipped (stride)
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB: CHANNELS -->
+                <div class="tab-content" id="tab-channels">
+                    <div class="info-box">
+                        <strong>► IN/OUT CHANNELS VISUALIZER</strong>
+                        Each input channel gets its own filter slice (same spatial size). The filter has depth =
+                        in_channels. Each out_channel is a separate filter producing one feature map.
+                    </div>
+                    <div class="canvas-wrapper">
+                        <canvas id="channel-canvas" width="680" height="320"></canvas>
+                    </div>
+                    <div class="legend">
+                        <div class="legend-item">
+                            <div class="legend-color" style="background:#ff6b00"></div>Input channel
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background:#39ff14"></div>Filter slice (per channel)
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background:#00f5ff"></div>Output feature map
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB: ACTIVATION -->
+                <div class="tab-content" id="tab-activation">
+                    <div class="info-box">
+                        <strong>► ACTIVATION FUNCTION GRAPH</strong>
+                        Applied element-wise after convolution. Without this, stacking layers is still just linear math
+                        — activations introduce non-linearity.
+                    </div>
+                    <div class="canvas-wrapper">
+                        <canvas id="act-canvas" width="680" height="300"></canvas>
+                    </div>
+                    <div class="legend" id="act-legend">
+                        <div class="legend-item">
+                            <div class="legend-color" style="background:#39ff14"></div><span id="act-name">ReLU: max(0,
+                                x)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB: CODE -->
+                <div class="tab-content" id="tab-code">
+                    <div class="info-box">
+                        <strong>► PYTORCH CODE (auto-generated from your params)</strong>
+                        This updates live as you adjust the sliders on the left.
+                    </div>
+                    <div class="code-block" id="code-output"></div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <footer>INSERT COIN TO CONTINUE // CNN PARAMETER EXPLORER v1.0 // PRESS START 2P</footer>
+
+    <script>
+        // ─── STATE ─────────────────────────────────────────────────────────────────
+        const filterSizeMap = [3, 5, 7];
+        const inChannelMap = [1, 2, 3, 4];
+        const outChannelMap = [4, 8, 16, 32, 64];
+
+        let state = {
+            filterIdx: 0,
+            inChIdx: 0,
+            outChIdx: 1,
+            stride: 1,
+            activation: 'relu',
+            animating: false,
+            animFrame: 0,
+            animTimer: null,
+        };
+
+        const INPUT_SIZE = 8; // virtual input grid
+
+        // ─── HELPERS ────────────────────────────────────────────────────────────────
+        function getFilterSize() { return filterSizeMap[state.filterIdx]; }
+        function getInChannels() { return inChannelMap[state.inChIdx]; }
+        function getOutChannels() { return outChannelMap[state.outChIdx]; }
+        function getOutputSize() {
+            return Math.floor((INPUT_SIZE - getFilterSize()) / state.stride) + 1;
+        }
+        function getTotalParams() {
+            return getFilterSize() * getFilterSize() * getInChannels() * getOutChannels();
+        }
+        function getParamsPerFilter() {
+            return getFilterSize() * getFilterSize() * getInChannels();
+        }
+
+        // ─── UI UPDATES ─────────────────────────────────────────────────────────────
+        function updateDisplays() {
+            const fs = getFilterSize();
+            document.getElementById('fs-display').textContent = `${fs}x${fs}`;
+            document.getElementById('ic-display').textContent = getInChannels();
+            document.getElementById('oc-display').textContent = getOutChannels();
+            document.getElementById('st-display').textContent = state.stride;
+
+            const outSz = getOutputSize();
+            document.getElementById('stat-out').textContent = outSz > 0 ? `${outSz}x${outSz}` : 'N/A';
+            document.getElementById('stat-params').textContent = getParamsPerFilter().toLocaleString();
+            document.getElementById('stat-total').textContent = getTotalParams().toLocaleString();
+
+            const flops = outSz > 0 ? (outSz * outSz * getParamsPerFilter() * getOutChannels() * 2) : 0;
+            document.getElementById('stat-flops').textContent = outSz > 0 ? flops.toLocaleString() : 'N/A';
+
+            updateCode();
+            redrawAll();
+        }
+
+        // ─── CONTROLS ────────────────────────────────────────────────────────────────
+        document.getElementById('filter-size').addEventListener('input', e => {
+            state.filterIdx = parseInt(e.target.value) - 1;
+            updateDisplays();
+        });
+        document.getElementById('in-channels').addEventListener('input', e => {
+            state.inChIdx = parseInt(e.target.value) - 1;
+            updateDisplays();
+        });
+        document.getElementById('out-channels').addEventListener('input', e => {
+            state.outChIdx = parseInt(e.target.value) - 1;
+            updateDisplays();
+        });
+        document.getElementById('stride').addEventListener('input', e => {
+            state.stride = parseInt(e.target.value);
+            updateDisplays();
+        });
+
+        document.querySelectorAll('.act-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.act-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                state.activation = btn.dataset.act;
+                updateDisplays();
+            });
+        });
+
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
+                tab.classList.add('active');
+                document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+                redrawAll();
+            });
+        });
+
+        // ─── ANIMATION ───────────────────────────────────────────────────────────────
+        document.getElementById('animate-btn').addEventListener('click', () => {
+            if (state.animTimer) {
+                clearInterval(state.animTimer);
+                state.animTimer = null;
+                state.animFrame = 0;
+                document.getElementById('animate-btn').textContent = '▶ ANIMATE FILTER';
+                redrawAll();
+                return;
+            }
+            document.getElementById('animate-btn').textContent = '■ STOP';
+            const outSz = getOutputSize();
+            const total = outSz * outSz;
+            if (total <= 0) return;
+            state.animFrame = 0;
+
+            // Switch to conv tab
+            document.querySelectorAll('.tab').forEach(t => { t.classList.remove('active'); if (t.dataset.tab === 'conv') t.classList.add('active'); });
+            document.querySelectorAll('.tab-content').forEach(tc => { tc.classList.remove('active'); if (tc.id === 'tab-conv') tc.classList.add('active'); });
+
+            state.animTimer = setInterval(() => {
+                state.animFrame = (state.animFrame + 1) % (total + 1);
+                drawConvCanvas(state.animFrame);
+            }, 220);
+        });
+
+        // ─── CANVAS: CONVOLUTION ─────────────────────────────────────────────────────
+        function drawConvCanvas(highlightStep = -1) {
+            const canvas = document.getElementById('conv-canvas');
+            const ctx = canvas.getContext('2d');
+            const W = canvas.width, H = canvas.height;
+            ctx.clearRect(0, 0, W, H);
+
+            const fs = getFilterSize();
+            const outSz = getOutputSize();
+            if (outSz <= 0) {
+                ctx.fillStyle = '#ff3860';
+                ctx.font = "14px 'VT323'";
+                ctx.fillText('OUTPUT SIZE = 0. ADJUST PARAMS.', 20, H / 2);
+                return;
+            }
+
+            // Grid cell size
+            const inputCellW = Math.min(36, Math.floor((W * 0.45) / INPUT_SIZE));
+            const outputCellW = Math.min(42, Math.floor((W * 0.38) / outSz));
+            const inputOffX = 20;
+            const inputOffY = Math.floor((H - INPUT_SIZE * inputCellW) / 2);
+            const outputOffX = W - 20 - outSz * outputCellW;
+            const outputOffY = Math.floor((H - outSz * outputCellW) / 2);
+
+            // ── draw input grid
+            ctx.font = "8px 'Press Start 2P'";
+            ctx.fillStyle = '#4a5568';
+            ctx.fillText(`INPUT ${INPUT_SIZE}x${INPUT_SIZE}`, inputOffX, inputOffY - 12);
+
+            for (let r = 0; r < INPUT_SIZE; r++) {
+                for (let c = 0; c < INPUT_SIZE; c++) {
+                    const x = inputOffX + c * inputCellW;
+                    const y = inputOffY + r * inputCellW;
+                    // random-ish pixel value for visual
+                    const val = Math.abs(Math.sin(r * 7 + c * 13));
+                    const grey = Math.floor(val * 80 + 20);
+                    ctx.fillStyle = `rgb(${grey},${grey},${grey})`;
+                    ctx.fillRect(x, y, inputCellW - 1, inputCellW - 1);
+                }
+            }
+
+            // ── draw output grid
+            ctx.fillStyle = '#4a5568';
+            ctx.fillText(`OUTPUT ${outSz}x${outSz}`, outputOffX, outputOffY - 12);
+
+            // Determine which output cells are "done"
+            for (let r = 0; r < outSz; r++) {
+                for (let c = 0; c < outSz; c++) {
+                    const idx = r * outSz + c;
+                    const x = outputOffX + c * outputCellW;
+                    const y = outputOffY + r * outputCellW;
+                    if (highlightStep > idx) {
+                        ctx.fillStyle = 'rgba(0,245,255,0.35)';
+                        ctx.fillRect(x, y, outputCellW - 1, outputCellW - 1);
+                        ctx.strokeStyle = '#00f5ff';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(x, y, outputCellW - 1, outputCellW - 1);
+                    } else if (highlightStep === idx) {
+                        ctx.fillStyle = 'rgba(57,255,20,0.2)';
+                        ctx.fillRect(x, y, outputCellW - 1, outputCellW - 1);
+                        ctx.strokeStyle = '#39ff14';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(x, y, outputCellW - 1, outputCellW - 1);
+                    } else {
+                        ctx.fillStyle = '#1a202c';
+                        ctx.fillRect(x, y, outputCellW - 1, outputCellW - 1);
+                        ctx.strokeStyle = '#2d3748';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(x, y, outputCellW - 1, outputCellW - 1);
+                    }
+                }
+            }
+
+            // ── current filter position on input
+            let curR = 0, curC = 0;
+            if (highlightStep >= 0 && highlightStep < outSz * outSz) {
+                curR = Math.floor(highlightStep / outSz) * state.stride;
+                curC = (highlightStep % outSz) * state.stride;
+            }
+
+            // Shade skipped cells (stride > 1)
+            if (state.stride > 1) {
+                for (let r = 0; r < INPUT_SIZE; r++) {
+                    for (let c = 0; c < INPUT_SIZE; c++) {
+                        const onRow = (r % state.stride !== 0);
+                        const onCol = (c % state.stride !== 0);
+                        if (onRow || onCol) {
+                            const x = inputOffX + c * inputCellW;
+                            const y = inputOffY + r * inputCellW;
+                            ctx.fillStyle = 'rgba(191,0,255,0.12)';
+                            ctx.fillRect(x, y, inputCellW - 1, inputCellW - 1);
+                        }
+                    }
+                }
+            }
+
+            // Highlight filter window
+            const fx = inputOffX + curC * inputCellW;
+            const fy = inputOffY + curR * inputCellW;
+            ctx.strokeStyle = '#39ff14';
+            ctx.lineWidth = 3;
+            ctx.shadowColor = '#39ff14';
+            ctx.shadowBlur = 10;
+            ctx.strokeRect(fx - 1, fy - 1, fs * inputCellW + 1, fs * inputCellW + 1);
+            ctx.shadowBlur = 0;
+
+            // Fill filter cells
+            for (let r = 0; r < fs; r++) {
+                for (let c = 0; c < fs; c++) {
+                    const x = inputOffX + (curC + c) * inputCellW;
+                    const y = inputOffY + (curR + r) * inputCellW;
+                    ctx.fillStyle = 'rgba(57,255,20,0.25)';
+                    ctx.fillRect(x, y, inputCellW - 1, inputCellW - 1);
+                }
+            }
+
+            // Arrow
+            const arrowX1 = inputOffX + INPUT_SIZE * inputCellW + 10;
+            const arrowX2 = outputOffX - 10;
+            const arrowY = H / 2;
+            ctx.strokeStyle = '#4a5568';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(arrowX1, arrowY);
+            ctx.lineTo(arrowX2, arrowY);
+            ctx.stroke();
+            ctx.fillStyle = '#4a5568';
+            ctx.beginPath();
+            ctx.moveTo(arrowX2, arrowY);
+            ctx.lineTo(arrowX2 - 10, arrowY - 5);
+            ctx.lineTo(arrowX2 - 10, arrowY + 5);
+            ctx.closePath();
+            ctx.fill();
+
+            // Labels
+            ctx.fillStyle = '#4a5568';
+            ctx.font = "9px 'VT323'";
+            const midX = (arrowX1 + arrowX2) / 2;
+            ctx.fillStyle = '#718096';
+            ctx.font = "11px 'VT323'";
+            ctx.textAlign = 'center';
+            ctx.fillText(`FILTER ${fs}x${fs}`, midX, arrowY - 16);
+            ctx.fillText(`STRIDE ${state.stride}`, midX, arrowY + 24);
+            ctx.textAlign = 'left';
+        }
+
+        // ─── CANVAS: CHANNELS ────────────────────────────────────────────────────────
+        function drawChannelCanvas() {
+            const canvas = document.getElementById('channel-canvas');
+            const ctx = canvas.getContext('2d');
+            const W = canvas.width, H = canvas.height;
+            ctx.clearRect(0, 0, W, H);
+
+            const fs = getFilterSize();
+            const inCh = getInChannels();
+            const outCh = Math.min(getOutChannels(), 5); // cap display at 5
+            const actualOut = getOutChannels();
+
+            const inputColors = ['#ff6b00', '#ff3860', '#bf00ff', '#ffe600'];
+            const outputColors = ['#00f5ff', '#39ff14', '#ffe600', '#ff3860', '#bf00ff'];
+
+            const blockW = 36, blockH = 36, gap = 6, depthOff = 8;
+
+            // Input volume
+            const inX = 30;
+            const inY = H / 2 - (inCh * (blockH + gap)) / 2 - (inCh - 1) * depthOff / 2;
+
+            ctx.font = "7px 'Press Start 2P'";
+            ctx.fillStyle = '#a0aec0';
+            ctx.fillText('INPUT', inX, inY - 14);
+            ctx.fillStyle = '#718096';
+            ctx.font = "11px 'VT323'";
+            ctx.fillText(`${inCh} channels`, inX, inY - 2);
+
+            for (let i = inCh - 1; i >= 0; i--) {
+                const x = inX + i * depthOff;
+                const y = inY + i * (blockH + gap);
+                ctx.fillStyle = inputColors[i] + '33';
+                ctx.fillRect(x, y, fs * 8, blockH);
+                ctx.strokeStyle = inputColors[i];
+                ctx.lineWidth = 2;
+                ctx.strokeRect(x, y, fs * 8, blockH);
+                ctx.fillStyle = inputColors[i];
+                ctx.font = "10px 'VT323'";
+                ctx.fillText(`ch${i + 1}`, x + 4, y + 14);
+            }
+
+            // Filters
+            const filterSetW = Math.min(outCh, 4);
+            const filterX = inX + inCh * depthOff + fs * 8 + 40;
+            const filterY = H / 2 - (inCh * (blockW * 0.7 + gap)) / 2;
+
+            ctx.font = "7px 'Press Start 2P'";
+            ctx.fillStyle = '#a0aec0';
+            ctx.fillText('FILTERS', filterX, filterY - 14);
+            ctx.fillStyle = '#718096';
+            ctx.font = "11px 'VT323'";
+            ctx.fillText(`${actualOut} total`, filterX, filterY - 2);
+
+            for (let o = 0; o < Math.min(outCh, 4); o++) {
+                const fx = filterX + o * (blockW * 0.7 + gap * 2);
+                ctx.fillStyle = '#39ff1422';
+                ctx.fillRect(fx, filterY, blockW * 0.7, inCh * (blockH * 0.5 + 4));
+                ctx.strokeStyle = '#39ff14';
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(fx, filterY, blockW * 0.7, inCh * (blockH * 0.5 + 4));
+
+                for (let i = 0; i < inCh; i++) {
+                    const fy = filterY + i * (blockH * 0.5 + 4);
+                    ctx.strokeStyle = inputColors[i] + '88';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(fx + 2, fy + 2, blockW * 0.7 - 4, blockH * 0.5 - 2);
+                }
+                ctx.fillStyle = '#39ff14';
+                ctx.font = "9px 'VT323'";
+                ctx.fillText(`f${o + 1}`, fx + 6, filterY + inCh * (blockH * 0.5 + 4) + 12);
+            }
+            if (outCh > 4) {
+                ctx.fillStyle = '#4a5568';
+                ctx.font = "10px 'VT323'";
+                ctx.fillText(`...+${actualOut - 4}`, filterX + 4 * (blockW * 0.7 + gap * 2), filterY + 16);
+            }
+
+            // Arrow
+            const ax1 = filterX + Math.min(outCh, 4) * (blockW * 0.7 + gap * 2) + 10;
+            const ax2 = ax1 + 40;
+            const ay = H / 2;
+            ctx.strokeStyle = '#4a5568';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(ax1, ay);
+            ctx.lineTo(ax2 - 8, ay);
+            ctx.stroke();
+            ctx.fillStyle = '#4a5568';
+            ctx.beginPath();
+            ctx.moveTo(ax2, ay);
+            ctx.lineTo(ax2 - 10, ay - 5);
+            ctx.lineTo(ax2 - 10, ay + 5);
+            ctx.closePath();
+            ctx.fill();
+
+            // Output feature maps
+            const outX = ax2 + 10;
+            const outCap = Math.min(outCh, 4);
+            const outMapW = 32, outMapH = 32;
+
+            ctx.font = "7px 'Press Start 2P'";
+            ctx.fillStyle = '#a0aec0';
+            ctx.fillText('OUTPUT', outX, filterY - 14);
+            ctx.fillStyle = '#718096';
+            ctx.font = "11px 'VT323'";
+            ctx.fillText(`${actualOut} feature maps`, outX, filterY - 2);
+
+            for (let o = 0; o < outCap; o++) {
+                const ox = outX + o * (outMapW + gap);
+                const oy = H / 2 - outMapH / 2;
+
+                // Draw pixelated noise for feature map
+                for (let py = 0; py < outMapH; py += 4) {
+                    for (let px = 0; px < outMapW; px += 4) {
+                        const v = Math.abs(Math.sin(o * 5 + px * 3 + py * 7));
+                        const col = Math.floor(v * 160);
+                        const hex = col.toString(16).padStart(2, '0');
+                        ctx.fillStyle = `#${hex}${hex}${hex}`;
+                        ctx.fillRect(ox + px, oy + py, 3, 3);
+                    }
+                }
+                ctx.strokeStyle = outputColors[o % outputColors.length];
+                ctx.lineWidth = 2;
+                ctx.strokeRect(ox, oy, outMapW, outMapH);
+
+                ctx.fillStyle = outputColors[o % outputColors.length];
+                ctx.font = "9px 'VT323'";
+                ctx.fillText(`fm${o + 1}`, ox + 4, oy + outMapH + 12);
+            }
+            if (outCh > 4) {
+                ctx.fillStyle = '#4a5568';
+                ctx.font = "10px 'VT323'";
+                ctx.fillText(`...`, outX + outCap * (outMapW + gap), H / 2);
+            }
+        }
+
+        // ─── CANVAS: ACTIVATION ──────────────────────────────────────────────────────
+        const activationFns = {
+            relu: { fn: x => Math.max(0, x), label: 'ReLU: f(x) = max(0,x)', color: '#39ff14' },
+            sigmoid: { fn: x => 1 / (1 + Math.exp(-x)), label: 'Sigmoid: f(x) = 1/(1+e^-x)', color: '#00f5ff' },
+            tanh: { fn: x => Math.tanh(x), label: 'Tanh: f(x) = tanh(x)', color: '#bf00ff' },
+            leaky: { fn: x => x >= 0 ? x : 0.1 * x, label: 'Leaky ReLU: f(x) = max(0.1x,x)', color: '#ffe600' },
+        };
+
+        function drawActivationCanvas() {
+            const canvas = document.getElementById('act-canvas');
+            const ctx = canvas.getContext('2d');
+            const W = canvas.width, H = canvas.height;
+            ctx.clearRect(0, 0, W, H);
+
+            const pad = 60;
+            const plotW = W - pad * 2;
+            const plotH = H - pad * 2;
+            const xRange = 6, yRange = 1.5;
+
+            // Grid
+            ctx.strokeStyle = '#1a202c';
+            ctx.lineWidth = 1;
+            for (let i = -3; i <= 3; i++) {
+                const x = pad + (i + xRange / 2) / xRange * plotW;
+                ctx.beginPath(); ctx.moveTo(x, pad); ctx.lineTo(x, pad + plotH); ctx.stroke();
+                const y = pad + (1 - (i + yRange) / (yRange * 2)) * plotH;
+            }
+
+            // Axes
+            ctx.strokeStyle = '#2d3748';
+            ctx.lineWidth = 2;
+            // x-axis
+            const axisY = pad + plotH / 2;
+            ctx.beginPath(); ctx.moveTo(pad, axisY); ctx.lineTo(pad + plotW, axisY); ctx.stroke();
+            // y-axis
+            const axisX = pad + plotW / 2;
+            ctx.beginPath(); ctx.moveTo(axisX, pad); ctx.lineTo(axisX, pad + plotH); ctx.stroke();
+
+            // Axis labels
+            ctx.fillStyle = '#4a5568';
+            ctx.font = "11px 'VT323'";
+            ctx.textAlign = 'center';
+            for (let i = -3; i <= 3; i++) {
+                const x = pad + (i / xRange + 0.5) * plotW;
+                ctx.fillText(i, x, axisY + 16);
+            }
+            ctx.textAlign = 'right';
+            [-1, -0.5, 0, 0.5, 1].forEach(v => {
+                const y = pad + (1 - (v + yRange) / (yRange * 2)) * plotH;
+                ctx.fillText(v.toFixed(1), axisX - 8, y + 4);
+            });
+            ctx.textAlign = 'left';
+
+            // Plot ALL functions faintly
+            Object.entries(activationFns).forEach(([key, { fn, color }]) => {
+                if (key === state.activation) return;
+                ctx.strokeStyle = color + '30';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                let first = true;
+                for (let px = 0; px <= plotW; px++) {
+                    const xVal = (px / plotW - 0.5) * xRange;
+                    const yVal = fn(xVal);
+                    const sx = pad + px;
+                    const sy = pad + (1 - (yVal + yRange) / (yRange * 2)) * plotH;
+                    if (first) { ctx.moveTo(sx, sy); first = false; } else ctx.lineTo(sx, sy);
+                }
+                ctx.stroke();
+            });
+
+            // Plot active function prominently
+            const { fn, color, label } = activationFns[state.activation];
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            let first = true;
+            for (let px = 0; px <= plotW; px++) {
+                const xVal = (px / plotW - 0.5) * xRange;
+                const yVal = fn(xVal);
+                const clampedY = Math.max(-yRange, Math.min(yRange, yVal));
+                const sx = pad + px;
+                const sy = pad + (1 - (clampedY + yRange) / (yRange * 2)) * plotH;
+                if (first) { ctx.moveTo(sx, sy); first = false; } else ctx.lineTo(sx, sy);
+            }
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            // Label
+            ctx.fillStyle = color;
+            ctx.font = "13px 'VT323'";
+            ctx.textAlign = 'left';
+            ctx.fillText(`► ${label}`, pad + 8, pad + 20);
+
+            // Update legend
+            document.getElementById('act-name').textContent = label;
+            document.getElementById('act-legend').querySelector('.legend-color').style.background = color;
+
+            // Axis titles
+            ctx.fillStyle = '#718096';
+            ctx.font = "10px 'VT323'";
+            ctx.textAlign = 'center';
+            ctx.fillText('INPUT (x)', pad + plotW / 2, H - 8);
+            ctx.save();
+            ctx.translate(14, pad + plotH / 2);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText('OUTPUT f(x)', 0, 0);
+            ctx.restore();
+        }
+
+        // ─── CODE GEN ────────────────────────────────────────────────────────────────
+        function updateCode() {
+            const fs = getFilterSize();
+            const ic = getInChannels();
+            const oc = getOutChannels();
+            const st = state.stride;
+            const act = state.activation;
+
+            const actMap = {
+                relu: 'nn.ReLU()',
+                sigmoid: 'nn.Sigmoid()',
+                tanh: 'nn.Tanh()',
+                leaky: 'nn.LeakyReLU(0.1)',
+            };
+
+            const outSz = getOutputSize();
+            const total = getTotalParams();
+
+            const code = `<span class="kw">import</span> torch
+<span class="kw">import</span> torch.nn <span class="kw">as</span> nn
+
+<span class="cm"># ── Define the convolution layer ──────────────────</span>
+conv = nn.<span class="fn">Conv2d</span>(
+    in_channels  = <span class="num">${ic}</span>,      <span class="cm"># ${ic === 1 ? 'grayscale input' : ic === 3 ? 'RGB input' : ic + ' input channels'}</span>
+    out_channels = <span class="num">${oc}</span>,     <span class="cm"># ${oc} filters to learn</span>
+    kernel_size  = <span class="num">${fs}</span>,      <span class="cm"># ${fs}x${fs} spatial filter</span>
+    stride       = <span class="num">${st}</span>,      <span class="cm"># move ${st} pixel${st > 1 ? 's' : ''} at a time</span>
+    padding      = <span class="num">0</span>,      <span class="cm"># no padding (valid convolution)</span>
+)
+
+<span class="cm"># ── Non-linear activation ─────────────────────────</span>
+activation = nn.${actMap[act].replace('nn.', '')}
+
+<span class="cm"># ── Test with a batch of images ───────────────────</span>
+x = torch.<span class="fn">randn</span>(<span class="num">1</span>, <span class="num">${ic}</span>, <span class="num">${INPUT_SIZE}</span>, <span class="num">${INPUT_SIZE}</span>)
+<span class="cm">#        ↑    ↑    ↑    ↑</span>
+<span class="cm"># batch  1   ${ic}ch  ${INPUT_SIZE}px  ${INPUT_SIZE}px</span>
+
+out = activation(conv(x))
+
+<span class="cm"># ── Expected output shape ─────────────────────────</span>
+<span class="cm"># [1, ${oc}, ${outSz > 0 ? outSz : '?'}, ${outSz > 0 ? outSz : '?'}]</span>
+<span class="cm">#   ↑   ↑    ↑</span>
+<span class="cm"># batch ${oc}fmaps ${outSz > 0 ? outSz + 'px' : 'check params!'}</span>
+
+<span class="cm"># ── Parameter count ───────────────────────────────</span>
+<span class="cm"># Params per filter : ${fs}×${fs}×${ic} = ${fs * fs * ic}</span>
+<span class="cm"># Total params      : ${fs}×${fs}×${ic}×${oc} = ${total.toLocaleString()}</span>
+print(<span class="str">f"Output shape: {out.shape}"</span>)
+print(<span class="str">f"Trainable params: {sum(p.numel() for p in conv.parameters())}"</span>)`;
+
+            document.getElementById('code-output').innerHTML = code;
+        }
+
+        // ─── REDRAW ──────────────────────────────────────────────────────────────────
+        function redrawAll() {
+            const activeTab = document.querySelector('.tab.active')?.dataset.tab;
+            if (activeTab === 'conv' || !activeTab) drawConvCanvas(state.animTimer ? state.animFrame : -1);
+            if (activeTab === 'channels') drawChannelCanvas();
+            if (activeTab === 'activation') drawActivationCanvas();
+        }
+
+        // ─── INIT ────────────────────────────────────────────────────────────────────
+        updateDisplays();
+        drawConvCanvas(-1);
+    </script>
+</body>
+
+</html>
